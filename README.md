@@ -118,15 +118,36 @@ ep.seffaflik_electricity.mcp_data(
 
 #### Sayfalama (Pagination)
 
-Sayfalama parametreleri otomatik olarak varsayılan değerlerle doldurulur:
+Cevap sayfalıysa (`page.total`) tüm sayfalar otomatik çekilip `items` altında birleştirilir.
+`page` verirseniz ya da `allData=False` derseniz yalnız o sayfa döner:
 
 ```python
-# Varsayılan: page={'number': 1, 'size': 1000}
+# Tüm satırlar (sayfa başına 1000, hepsi çekilir); result['page']['complete'] == True
 result = ep.customer.customer_list()
 
-# Özel sayfalama
+# Yalnız istenen sayfa
 result = ep.customer.customer_list(page={'number': 2, 'size': 100})
+result = ep.customer.customer_list(allData=False)
 ```
+
+#### Uzun Tarih Aralıkları
+
+EPİAŞ servisleri tek istekte servise özgü bir aralıktan fazlasını kabul etmez
+(`(BUS)SEF1117 ... (3 MONTH) fazla olamaz!`). epint bu sınırı hatadan öğrenir, süreç boyunca
+hatırlar ve `startDate`-`endDate` aralığını servisin kabul ettiği pencerelere bölüp birleştirir.
+Günlük döngü kurmanıza gerek yok:
+
+```python
+# 11 ay saatlik üretim: 3 aylık 4 pencere, tüm sayfalar, tek çağrı
+result = ep.transparency.realtime_generation(startDate="2026-01-01", endDate="2026-11-29")
+result['items']      # tüm saatler
+result['windows']    # [{'startDate', 'endDate', 'rows', 'totals'}, ...] (totals pencere başına)
+
+# Otomatik bölmeyi kapatmak için
+ep.transparency.realtime_generation(startDate="2026-01-01", endDate="2026-11-29", splitRange=False)
+```
+
+Hata mesajlarında TGT/ST gibi ticket header'ları `***` olarak maskelenir.
 
 #### Bölge Parametreleri
 
