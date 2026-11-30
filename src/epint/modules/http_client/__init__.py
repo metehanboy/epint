@@ -48,6 +48,16 @@ _RATE_LIMIT_MIN_WAIT = 1.0
 _RATE_LIMIT_MAX_WAIT = 60.0
 
 
+
+SENSITIVE_HEADERS = frozenset({"tgt", "st", "gop-service-ticket", "authorization", "cookie", "set-cookie",
+                               "proxy-authorization", "x-api-key"})
+
+
+def mask_headers(headers) -> dict:
+    """Header sözlüğünün, ticket/kimlik değerleri ``***`` ile maskelenmiş kopyası."""
+    return {k: ("***" if str(k).lower() in SENSITIVE_HEADERS else v) for k, v in dict(headers or {}).items()}
+
+
 class HTTPClient:
     """
     Retry mekanizması olan gelişmiş HTTP client.
@@ -408,7 +418,8 @@ class HTTPClient:
                 # Request headers
                 request_headers = kwargs.get('headers', {})
                 if request_headers:
-                    error_msg += f"\nRequest Headers: {dict(request_headers)}"
+                    # Ticket ve kimlik bilgileri hata metnine (loglar, üst katmanlar) sızmasın
+                    error_msg += f"\nRequest Headers: {mask_headers(request_headers)}"
                     # print(f"Request Headers: {dict(request_headers)}")
 
                 # Request body
@@ -438,7 +449,7 @@ class HTTPClient:
                     try:
                         response_text = response.text[:1000]  # İlk 1000 karakter
                         error_msg += f"\nResponse Status: {response.status_code}"
-                        error_msg += f"\nResponse Headers: {dict(response.headers)}"
+                        error_msg += f"\nResponse Headers: {mask_headers(response.headers)}"
                         # print(f"Response Status: {response.status_code}")
                         # print(f"Response Headers: {dict(response.headers)}")
                         if response_text:

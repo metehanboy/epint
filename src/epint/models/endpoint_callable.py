@@ -12,16 +12,21 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import logging
 from typing import Dict, Any
 
 import epint
 from ..modules.authentication.auth_manager import Authentication
 from ..modules.http_client import get_shared_client
 from ..modules.error_handler import ErrorHandler
+from ..modules import date_range
 from ..modules.search.find_closest import dict_key_search
 from ..modules.repr_formatter.endpoint_repr import format_endpoint_repr
 from .request_model import RequestModel
 from .response_model import ResponseModel
+
+
+logger = logging.getLogger(__name__)
 
 
 class Endpoint:
@@ -40,13 +45,58 @@ class Endpoint:
         return format_endpoint_repr(self._category, self._name, self._data)
 
     def __call__(self, **kwargs: Any) -> Dict[str, Any]:
-        """Endpoint çağrıldığında çalışır"""
+        """Endpoint çağrıldığında çalışır.
+
+        Dahili bayraklar (API'ye gönderilmez):
+          * ``allData`` (varsayılan True): cevap sayfalıysa ``page.total``'a kadar tüm sayfalar
+            çekilir. ``page`` verilirse ya da ``allData=False`` ise yalnız istenen sayfa döner.
+          * ``splitRange`` (varsayılan True): startDate-endDate servisin sınırını aşarsa
+            (SEF1117) aralık servisin kabul ettiği pencerelere bölünüp sonuçlar birleştirilir.
+          * ``debug``: istek gönderilmez, hazırlanan RequestModel döner.
+        """
 
         # fuzzy=False: bunlar dahili kontrol bayrakları, gerçek API parametreleriyle
         # (ör. "data") fuzzy eşleşip sessizce kwargs'tan silinmemeli.
         all_data = dict_key_search(['allData', 'all_data', 'alldata', 'all-data', 'AllData', 'ALL_DATA'], kwargs, fuzzy=False)
+        split_range = dict_key_search(['splitRange', 'split_range', 'splitrange', 'split-range'], kwargs, fuzzy=False)
 
         debug = dict_key_search(['debug', 'Debug', 'DEBUG'], kwargs, fuzzy=False)
+        if debug:
+            return self._request(kwargs, debug=True)
+
+        page_given = any(k.lower() == "page" for k in kwargs)
+        follow_pages = all_data is not False and not page_given
+
+        def run(args: Dict[str, Any]) -> Any:
+            if follow_pages:
+                return date_range.all_pages(self._request, args)
+            return self._request(args)
+
+        keys = date_range.range_keys(kwargs) if split_range is not False else None
+        if keys is None:
+            return run(kwargs)
+
+        def chunked(limit):
+            start_key, end_key = keys
+            parts = []
+            for s, e in date_range.windows(kwargs[start_key], kwargs[end_key], limit):
+                parts.append((s, e, run({**kwargs, start_key: s, end_key: e})))
+            return date_range.merge(parts)
+
+        known = date_range.known_limit(self._category, self._name)
+        try:
+            return chunked(known) if known else run(kwargs)
+        except Exception as e:
+            found = date_range.refused_limit(e)
+            if found is None or found == known:
+                raise
+            logger.info("%s.%s tarih aralığı sınırı %s %s: aralık bölünüyor", self._category, self._name, *found)
+            date_range.remember_limit(self._category, self._name, found)
+            return chunked(found)
+
+    def _request(self, kwargs: Dict[str, Any], debug: bool = False) -> Any:
+        """Tek bir HTTP isteği."""
+        kwargs = dict(kwargs)
 
         target_service = "transparency" if "seffaflik" in self._category else "epys"
         runtime_mode = epint._mode
