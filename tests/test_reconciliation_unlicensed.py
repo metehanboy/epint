@@ -33,3 +33,14 @@ def test_request_goes_to_epys_host():
     rm = RequestModel(ep, {"period": "2026-10-01T00:00:00+03:00"})
     assert ep["host"] == "https://epys.epias.com.tr"
     assert rm.st_service_url == "https://epys.epias.com.tr"
+
+
+def test_supplier_uegm_notification_v2_list():
+    # Canlı EPYS'te doğrulandı (GENVERA, 2026-11): perakende miktar/tutar ve uzlaştırılmamış miktar döner.
+    eps = _endpoints()
+    ep = eps["luy_notification_supplier_uegm_notification_list_2"]
+    assert ep["path"] == "/v2/luy-notification/supplier-uegm-notification/list"
+    p = "2026-11-01T00:00:00+03:00"
+    rm = RequestModel(ep, {"period": p, "versions": [p], "categoryOrganizationId": None, "taxNo": None,
+                           "groupNo": None, "organizationId": 103940, "page": {"number": 1, "size": 15}})
+    assert rm.json["period"] == p and rm.json["versions"] == [p] and rm.json["organizationId"] == 103940
