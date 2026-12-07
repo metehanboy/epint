@@ -180,3 +180,24 @@ def test_host_selection_gunici_trading_uses_gunici_host():
     epint.set_mode("prod")
     rm = RequestModel(endpoint, {})
     assert rm._endpoint_data["host"] == "https://gunici.epias.com.tr"
+
+
+def test_exact_body_field_is_not_overwritten_by_fuzzy_match():
+    # Şemada olmayan "region", birebir verilmiş "version" alanına benzerlikle eşleşip onu ezmemeli.
+    schema = {"type": "object", "properties": {
+        "effectiveDate": {"type": "string"}, "version": {"type": "string"}, "powerPlantId": {"type": "integer"}}}
+    endpoint = _endpoint("reconciliation-res", [{"name": "body", "in": "body", "schema": schema}])
+    rm = RequestModel(endpoint, {"effectiveDate": "2026-11-01T00:00:00+03:00", "version": "2026-11-01T00:00:00+03:00",
+                                 "region": "TR1"})
+    assert rm.json["version"] == "2026-11-01T00:00:00+03:00"
+
+
+def test_reconciliation_res_payment_obligation_details():
+    epint.load_category("reconciliation-res")
+    eps = epint.get_endpoints("reconciliation-res")
+    ep = next(e for e in eps.values() if e.get("path") == "/v1/payment-obligation/details/list")
+    assert ep["basePath"] == "/reconciliation-res/"
+    rm = RequestModel(ep, {"effectiveDate": "2026-11-01T00:00:00+03:00", "version": "2026-11-01T00:00:00+03:00",
+                           "region": "TR1", "powerPlantId": None, "settlementPointId": None})
+    assert rm.json["version"] == "2026-11-01T00:00:00+03:00"
+    assert rm.json["region"] == "TR1"
