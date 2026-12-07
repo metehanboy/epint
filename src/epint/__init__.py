@@ -39,6 +39,8 @@ CATEGORY_ALIASES = {
     'market': 'reconciliation-market',
     'mof': 'reconciliation-mof',
     'res': 'reconciliation-res',
+    'unlicensed': 'reconciliation-unlicensed',
+    'lisanssiz': 'reconciliation-unlicensed',
 }
 
 _username: str = None
