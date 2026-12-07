@@ -553,8 +553,18 @@ class RequestModel:
         if not param_names:
             return matched
 
+        # Adı birebir verilen alanlar ayrılır: başka bir argüman (ör. şemada olmayan "region")
+        # benzerlikle "version" gibi birebir verilmiş bir alana eşleşip onun değerini ezmemeli.
+        given = {k.lower() for k in self._kwargs}
+        reserved = {c for c in param_names if c.lower() in given}
+
         for kwarg_name, kwarg_value in list(self._kwargs.items()):
-            matched_name = self._find_param_match(kwarg_name, param_names)
+            exact = next((c for c in param_names if c.lower() == kwarg_name.lower()), None)
+            if exact:
+                matched_name = exact
+            else:
+                free = [c for c in param_names if c not in reserved and c not in matched]
+                matched_name = self._find_param_match(kwarg_name, free)
             if matched_name:
                 matched[matched_name] = kwarg_value
                 target_dict[matched_name] = kwarg_value

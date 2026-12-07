@@ -5,7 +5,7 @@
     "title": "EPYS - YEKDEM Uzlaştırma Servisleri"
   },
   "host": "epys-qa.epias.com.tr",
-  "basePath": "/reconciliation-res/servis/",
+  "basePath": "/reconciliation-res/",
   "tags": [
     {
       "name": "luy-invoice"
@@ -3135,6 +3135,11 @@
     "ReconResDetailsListReqDto": {
       "type": "object",
       "properties": {
+        "region": {
+          "type": "string",
+          "example": "TR1",
+          "description": "Bölge"
+        },
         "effectiveDate": {
           "type": "string",
           "format": "date-time",
